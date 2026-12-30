@@ -130,30 +130,21 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
-      - name: Check out latest UniXNU-sheng
-        uses: actions/checkout@v4
-        with:
-          repository: UniXNU/UniXNU-sheng
-          ref: main
-          path: device
-          submodules: recursive
-      - uses: actions/checkout@v4
-        with:
-          repository: UniXNU/UniXNU
-          ref: ${{ steps.refs.outputs.unixnu_ref }}
-          path: UniXNU
-          submodules: recursive
-      - uses: actions/checkout@v4
-        with:
-          repository: UniXNU/NativeMetal
-          ref: ${{ steps.refs.outputs.nativemetal_ref }}
-          path: NativeMetal
-      - uses: actions/checkout@v4
-        with:
-          repository: UniXNU/uefi-sheng
-          ref: f8cd5789f33614fabee0901fbb512b050efbaa58
-          path: uefi-sheng
-          submodules: false
+      - name: Check out huanmeng workspace (22 repos pinned, cd88dp6-16k baseline)
+        run: |
+          set -euo pipefail
+          mkdir -p ws/scripts ws/manifest
+          curl -fsSL "https://raw.githubusercontent.com/zus12873/unixnu-huanmeng/main/scripts/sync-workspace.py" -o ws/scripts/sync-workspace.py
+          curl -fsSL "https://raw.githubusercontent.com/zus12873/unixnu-huanmeng/main/manifest/repos-sync.json" -o ws/manifest/repos-sync.json
+          python3 ws/scripts/sync-workspace.py --restore --skip-edk2-submodules
+          mv ws/UniXNU-sheng device
+          mv ws/UniXNU UniXNU
+          mv ws/NativeMetal NativeMetal
+          mv ws/uefi-sheng uefi-sheng
+          echo "device=$(git -C device rev-parse HEAD)"
+          echo "unixnu=$(git -C UniXNU rev-parse HEAD)"
+          echo "nativemetal=$(git -C NativeMetal rev-parse HEAD)"
+          echo "uefi=$(git -C uefi-sheng rev-parse HEAD)"
 
       - name: patch UniXNU-sheng for unixnu partition
         id: dualpatches
