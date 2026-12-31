@@ -8,7 +8,7 @@ name: huanmeng auto-dispatch
 
 on:
   schedule:
-    - cron: '*/16 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:
