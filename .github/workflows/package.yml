@@ -216,6 +216,11 @@ jobs:
           fi
           rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
           rustup default "$RUST_CHANNEL"
+          # NativeMetal pins Rust 1.98.0 in a nested rust-toolchain.toml and the plugin
+          # build calls `cargo +1.98.0` with -Zbuild-std (arm64e target) -> rust-src is
+          # required on THAT toolchain, which rustup would otherwise auto-install minimal.
+          rustup toolchain install 1.98.0 --profile minimal --component rust-src || true
+          rustup component add --toolchain 1.98.0 rust-src || true
 
           # Fail fast, naming the tool, before building.
           ok=1
