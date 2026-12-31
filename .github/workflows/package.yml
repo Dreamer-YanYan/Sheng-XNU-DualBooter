@@ -307,6 +307,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           INIT_DATA: ${{ inputs.init_data }}
           OS_PROFILE: ${{ inputs.os }}
+          OS_DIR: ${{ steps.refs.outputs.os_dir }}
           PAGE_SIZE: ${{ steps.refs.outputs.effective_page }}
           RAM_TARGET: ${{ inputs.ram }}
           USES_SEED: ${{ steps.refs.outputs.uses_seed }}
@@ -316,11 +317,8 @@ jobs:
             echo "::warning::UNIXNU_LAB_PASSWORD is not set; using public default password 'password' for user 'unixnu'. Change it after first login!"
           fi
           args=(
-            --os "$OS_PROFILE"
-            --page-size "$PAGE_SIZE"
-            --ram "$RAM_TARGET"
+            --os "$OS_DIR"
             --gpu-backend native
-            --unixnu ../UniXNU
             --uefi ../uefi-sheng
           )
           if [ "$USES_SEED" = true ] && [ "$INIT_DATA" = true ]; then
