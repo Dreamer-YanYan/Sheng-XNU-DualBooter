@@ -303,6 +303,27 @@ jobs:
               raise SystemExit('No saved seed. Supply the ORIGINAL seed for an existing installation, or select init_data for a FIRST installation')
           PY
 
+      - name: prefetch wifi userspace sources
+        run: |
+          set -euo pipefail
+          AW=device/drivers/Ath12kWifi
+          mkdir -p "$AW/deps"
+          ok=0
+          for i in 1 2 3; do
+            if python3 "$AW/tools/fetch-sources.py"; then ok=1; break; fi
+            echo "::warning::fetch-sources attempt $i failed; direct-downloading supplicant archive"
+            A="$AW/deps/wpa_supplicant-2.12.tar.gz"
+            curl -fL --retry 5 --retry-delay 3 --max-time 300 -o "$A.part" \
+              "https://w1.fi/releases/wpa_supplicant-2.12.tar.gz" || true
+            if [ -s "$A.part" ] && echo "08e23937e16d0155e55cab2b51f51fbe10d80a1aa91c4e15442645059b737ef6  $A.part" | shasum -a 256 -c -; then
+              mv "$A.part" "$A"
+            else
+              rm -f "$A.part"
+            fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::error::wifi userspace source prefetch failed"; exit 1; }
+
       - name: package
         working-directory: device
         env:
