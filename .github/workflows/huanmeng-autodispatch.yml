@@ -1,0 +1,57 @@
+name: huanmeng auto-dispatch
+
+# Purpose: keep retrying the huanmeng macOS build whenever a hosted macOS runner
+# is available, without needing a machine to stay awake.
+# The scheduled trigger MUST live on the default branch (main) - GitHub only runs
+# `schedule` workflows from the default branch. It dispatches package.yml on `huanmeng`.
+# When one huanmeng build has succeeded, this workflow stops dispatching by itself.
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: huanmeng-auto-dispatch
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Dispatch package.yml on huanmeng unless one is active or already built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/actions/workflows/package.yml/runs?per_page=50" > runs.json
+          active=$(jq '[.workflow_runs[] | select(.head_branch=="huanmeng")
+                       | select(.status=="queued" or .status=="in_progress" or .status=="requested" or .status=="pending" or .status=="waiting")] | length' runs.json)
+          ok=$(jq '[.workflow_runs[] | select(.head_branch=="huanmeng") | select(.conclusion=="success")] | length' runs.json)
+          echo "active huanmeng runs: $active | successful huanmeng runs: $ok"
+
+          if [ "$ok" -gt 0 ]; then
+            echo "::notice::A huanmeng build already succeeded - auto-dispatch stops here."
+            exit 0
+          fi
+          if [ "$active" -gt 0 ]; then
+            echo "::notice::A huanmeng run is already queued/running - nothing to do."
+            exit 0
+          fi
+
+          echo "No active run and no success yet - dispatching a fresh attempt."
+          gh workflow run package.yml --ref huanmeng \
+            -f os=macos \
+            -f page_size=16k \
+            -f ram=all \
+            -f macos_partition_gib=132 \
+            -f data_size_gib=112 \
+            -f init_data=true \
+            -f unique_chip_id=a9e1bc76
+          echo "dispatched."
