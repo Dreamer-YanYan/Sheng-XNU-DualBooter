@@ -357,6 +357,16 @@ jobs:
           done
           echo "::error::device firmware extraction failed"; exit 1
 
+      - name: stage owner fingerprint TAs
+        run: |
+          set -euo pipefail
+          DST=device/.cache/firmware/qcom/sm8550/sheng
+          mkdir -p "$DST"
+          cp firmware/fingerprint-tas/fpcsheng.mbn firmware/fingerprint-tas/keymint.mbn "$DST/"
+          [ "$(shasum -a 256 "$DST/fpcsheng.mbn" | cut -d' ' -f1)" = "ef54dbfa38d5a44907a3ca1063665e64c385dbbb73716a8adbdb94713a9f33c0" ]
+          [ "$(shasum -a 256 "$DST/keymint.mbn" | cut -d' ' -f1)" = "0944104c72f9f4e687f4da08cf4c29085d91690ac9f80f0655c70697eeff78a2" ]
+          echo "fingerprint TAs staged and hash-verified"
+
       - name: package
         working-directory: device
         env:
