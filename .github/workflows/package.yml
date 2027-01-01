@@ -164,6 +164,26 @@ jobs:
           fi
           python3 tools/patch_unixnu_sheng.py "${args[@]}"
 
+      - name: patch XNU build for prelink text overflow
+        run: |
+          set -euo pipefail
+          f=UniXNU/scripts/build-xnu-4k-baseline.sh
+          if grep -q 'fmacro-prefix-map' "$f"; then
+            echo "already patched"; exit 0
+          fi
+          python3 - "$f" <<'PYEOF'
+          import sys
+          p = sys.argv[1]
+          text = open(p).read()
+          anchor = 'EXTRA_CFLAGS=${XNU_EXTRA_CFLAGS:--Wno-reserved-identifier'
+          i = text.index(anchor)
+          j = text.index('\n', i)
+          add = '\nEXTRA_CFLAGS="$EXTRA_CFLAGS -fmacro-prefix-map=$ROOT/.cache/xnu-work=xnu -fmacro-prefix-map=$ROOT=."'
+          open(p, 'w').write(text[:j] + add + text[j:])
+          print('patched', p)
+          PYEOF
+          grep -n 'fmacro-prefix-map' "$f"
+
       - name: select Xcode
         run: |
           XCODE_DEV=""
