@@ -308,8 +308,24 @@ jobs:
           set -euo pipefail
           AW=device/drivers/Ath12kWifi
           mkdir -p "$AW/deps"
+          # releng/15.1 在上游锁定之后已前进（3eb35a5 != 95719d8），先把 freebsd 稀疏仓定点钉回锁定的 commit
+          FB="$AW/deps/freebsd"
+          PIN=95719d8a895bf8170851e9844d9b4092b1d2b6fe
+          for attempt in 1 2 3 4 5; do
+            if [ ! -d "$FB/.git" ]; then
+              git clone --depth 1 --branch releng/15.1 --filter=blob:none --sparse \
+                https://github.com/freebsd/freebsd-src.git "$FB" || sleep 10
+            fi
+            if [ -d "$FB/.git" ] && [ "$(git -C "$FB" rev-parse HEAD 2>/dev/null)" != "$PIN" ]; then
+              git -C "$FB" fetch --depth 1 origin "$PIN" || sleep 10
+              git -C "$FB" reset --hard "$PIN" || sleep 10
+            fi
+            [ "$(git -C "$FB" rev-parse HEAD 2>/dev/null)" = "$PIN" ] && break
+            sleep 10
+          done
+          git -C "$FB" sparse-checkout add --skip-checks /sys/compat/linuxkpi/ /sys/net80211/ /sys/sys/ || true
           ok=0
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             if python3 "$AW/tools/fetch-sources.py"; then ok=1; break; fi
             echo "::warning::fetch-sources attempt $i failed; direct-downloading supplicant archive"
             A="$AW/deps/wpa_supplicant-2.12.tar.gz"
