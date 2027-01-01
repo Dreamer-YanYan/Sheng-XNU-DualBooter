@@ -733,6 +733,30 @@ static int menu_run(int pon, int gpio, int initial_sel)
 }
 
 /* ---- main ------------------------------------------------------------------- */
+static void clean_range(u64 start, u64 bytes)
+{
+	u64 a = start & ~(u64)63, end = start + bytes;
+	for (; a < end; a += 64)
+		__asm__ volatile("dc civac, %0" : : "r"(a) : "memory");
+	dsb();
+}
+
+/* Hand the UEFI payload the packed UNXNFAT volume as the DT initrd window. */
+static int select_unixnu(void *fdt, const struct piano_meta *meta, u64 base)
+{
+	u64 start, stop;
+	unsigned total;
+
+	if (!fdt || !meta->esp_offset || !meta->esp_size)
+		return 1;
+	start = base + meta->esp_offset;
+	stop = start + meta->esp_size;
+	total = piano_fdt_u32((const unsigned char *)fdt + 4);
+	if (!piano_fdt_set_initrd((unsigned char *)fdt, total, start, stop))
+		clean_range((u64)(unsigned long)fdt, total);
+	return 1;
+}
+
 static __attribute__((used)) int piano_sel_main(void *fdt, const struct piano_meta *meta, u64 base)
 {
 	struct apid sdam = { -1, 0 }, pon = { -1, 0 }, gpio = { -1, 0 };
@@ -740,7 +764,6 @@ static __attribute__((used)) int piano_sel_main(void *fdt, const struct piano_me
 	u32 k;
 	u8 v = 0;
 
-	(void)base;
 	can = can_run();
 	bootmode_stock = 0;
 	if (can)
@@ -754,7 +777,7 @@ static __attribute__((used)) int piano_sel_main(void *fdt, const struct piano_me
 
 	if (!spmi_ok()) {
 		fb_clean();
-		return 1;
+		return select_unixnu(fdt, meta, base);
 	}
 	pon = spmi_find(0x013);
 	gpio = spmi_find(0x18D);
@@ -788,19 +811,19 @@ static __attribute__((used)) int piano_sel_main(void *fdt, const struct piano_me
 			    back == (u8)newv;
 		if (!wrote) {
 			fb_clean();
-			return 1;
+			return select_unixnu(fdt, meta, base);
 		}
 		if (selected_android)
 			return 0;
 		fb_clean();
-		return 1;
+		return select_unixnu(fdt, meta, base);
 	}
 
 	if (k & MENU_KEY_UP) {
 		if (selected_android)
 			return 0;
 		fb_clean();
-		return 1;
+		return select_unixnu(fdt, meta, base);
 	}
 
 	/* Normal boot: show the graphical menu. */
@@ -822,6 +845,8 @@ static __attribute__((used)) int piano_sel_main(void *fdt, const struct piano_me
 			       back == (u8)newv);
 		}
 		fb_clean();
-		return chosen == MENU_ITEM_HYPEROS ? 0 : 1;
+		if (chosen == MENU_ITEM_HYPEROS)
+			return 0;
+		return select_unixnu(fdt, meta, base);
 	}
 }
