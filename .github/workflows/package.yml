@@ -340,6 +340,23 @@ jobs:
           done
           [ "$ok" = 1 ] || { echo "::error::wifi userspace source prefetch failed"; exit 1; }
 
+      - name: restore device firmware cache
+        uses: actions/cache@v4
+        with:
+          path: device/.cache/firmware
+          key: device-firmware-mirror-v1
+
+      - name: extract device firmware (public mirror)
+        working-directory: device
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4 5; do
+            if python3 scripts/extract-files.py --device .; then exit 0; fi
+            echo "::warning::extract-files attempt $i failed; retrying"
+            sleep 10
+          done
+          echo "::error::device firmware extraction failed"; exit 1
+
       - name: package
         working-directory: device
         env:
